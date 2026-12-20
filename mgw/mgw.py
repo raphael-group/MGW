@@ -124,6 +124,7 @@ def mgw_align_core(
     lr: float = 1e-3,
     niter: int = 20_000,
     print_every: int = 1_000,
+    jac_reg: float = 1e-4,   # weight of the Jacobian penalty in field training; 0 = unregularized
     # metric + graph
     knn_k: int = 12,
     geodesic_eps: float = 1e-2,
@@ -158,7 +159,7 @@ def mgw_align_core(
     if n_restarts > 1 and not (save_dir and os.path.isfile(os.path.join(save_dir, f"phi{suffix}.pt"))):
         best, best_obj = None, np.inf
         for k in range(n_restarts):
-            run = mgw_align_core(pre, widths=widths, lr=lr, niter=niter, print_every=print_every, knn_k=knn_k,
+            run = mgw_align_core(pre, widths=widths, lr=lr, niter=niter, print_every=print_every, jac_reg=jac_reg, knn_k=knn_k,
                                  geodesic_eps=geodesic_eps, gw_params=gw_params, cost_p=cost_p,
                                  seed=None if seed is None else seed + k, deterministic=deterministic, n_restarts=1,
                                  device=device, torch_default_dtype=torch_default_dtype, verbose=verbose, plot_net=plot_net)
@@ -200,8 +201,8 @@ def mgw_align_core(
         phi.eval(); psi.eval()
     else:
         if verbose: print("[mgw.core] training φ, ψ")
-        phi = models.train_phi(phi, xs_t,  ys_t,  lr=lr, niter=niter, print_every=print_every, device=device, fused=deterministic)
-        psi = models.train_phi(psi, xs2_t, ys2_t, lr=lr, niter=niter, print_every=print_every, device=device, fused=deterministic)
+        phi = models.train_phi(phi, xs_t,  ys_t,  lr=lr, niter=niter, print_every=print_every, device=device, fused=deterministic, jac_reg=jac_reg)
+        psi = models.train_phi(psi, xs2_t, ys2_t, lr=lr, niter=niter, print_every=print_every, device=device, fused=deterministic, jac_reg=jac_reg)
         phi.eval(); psi.eval()
         if save_dir:
             torch.save(phi.state_dict(), phi_path)
@@ -257,7 +258,7 @@ def mgw_align_core(
         feeler=pre.get("feeler"),
         config=dict(
             **pre["config"],
-            widths=widths, lr=lr, niter=niter,
+            widths=widths, lr=lr, niter=niter, jac_reg=jac_reg,
             knn_k=knn_k, geodesic_eps=geodesic_eps,
             gw_params=gw_params, cost_p=cost_p, seed=seed, deterministic=deterministic, n_restarts=n_restarts, device=device,
             save_dir=save_dir, tag=tag,
@@ -277,7 +278,7 @@ def mgw_align(
     rep_norm: str = "l2",
     # core knobs
     widths: tuple = (128, 256, 256, 128), lr: float = 1e-3,
-    niter: int = 20_000, print_every: int = 1_000,
+    niter: int = 20_000, print_every: int = 1_000, jac_reg: float = 1e-4,
     knn_k: int = 12, geodesic_eps: float = 1e-2,
     gw_params: Optional[Dict[str, Any]] = None,
     cost_p: int = 2, seed: Optional[int] = 0, deterministic: bool = False, n_restarts: int = 3,
@@ -299,7 +300,7 @@ def mgw_align(
     )
     return mgw_align_core(
         pre,
-        widths=widths, lr=lr, niter=niter, print_every=print_every,
+        widths=widths, lr=lr, niter=niter, print_every=print_every, jac_reg=jac_reg,
         knn_k=knn_k, geodesic_eps=geodesic_eps,
         gw_params=gw_params, cost_p=cost_p, seed=seed, deterministic=deterministic, n_restarts=n_restarts,
         device=device, torch_default_dtype=torch_default_dtype,

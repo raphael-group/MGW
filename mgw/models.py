@@ -19,14 +19,24 @@ class PhiModel(nn.Module):
     def forward(self, x):
         return self.net(x)
 
-def train_phi(model:PhiModel, x, y, lr=1e-3, niter=2000, print_every=100, device="cpu", fused=False):
+def train_phi(model:PhiModel, x, y, lr=1e-3, niter=2000, print_every=100, device="cpu", fused=False, jac_reg=0.0):
+    # jac_reg > 0 adds jac_reg * mean ||J||_F^2, with J the Jacobian of the field w.r.t. x
+    # (one random projection per step); jac_reg = 0 is plain least squares.
     model = model.to(device)
     x = x.to(device); y = y.to(device)
     opt = torch.optim.Adam(model.parameters(), lr=lr, fused=fused)
     mse = nn.MSELoss()
     for t in range(1, niter+1):
-        pred = model(x)
-        loss = mse(pred, y)
+        if jac_reg > 0:
+            xr = x.detach().requires_grad_(True)
+            pred = model(xr)
+            loss = mse(pred, y)
+            v = torch.randn_like(pred)
+            g = torch.autograd.grad((pred * v).sum(), xr, create_graph=True)[0]
+            loss = loss + jac_reg * g.pow(2).sum(1).mean()
+        else:
+            pred = model(x)
+            loss = mse(pred, y)
         opt.zero_grad()
         loss.backward()
         opt.step()

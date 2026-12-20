@@ -35,6 +35,7 @@ In the section below, we detail the usage of MGW which complements the simple de
 
 `experiments/`
 - Reproducible experimental notebooks on Stereo-Seq Mouse Embryo, Visium-Xenium alignment of colorectal cancer, MALDI-MSI metabolomics and Visium transcriptomics alignment of human striatum, AFADESI-MSI and Visium alignment of renal cancer.
+- The neural fields and alignments from the paper are available at [10.5281/zenodo.25461907](https://doi.org/10.5281/zenodo.25461907).
 
 ## **Getting Started**
 
@@ -106,6 +107,7 @@ Here, the key parameters are
 - `DEFAULT_GW_PARAMS`: Default parameters for the optimal transport solver of **ott jax**
 - `DEFAULT_LR`: Learning-rate for the network.
 - `DEFAULT_ITER`: Number of training iterations for the network.
+- `jac_reg`: Weight of the Jacobian penalty used when training the neural fields (default `1e-4`). Set to `0` for unregularized training, as in the paper.
 - `save_dir`: Where to save outputs
 - `tag`: Tag for generated files.
 - `cost_p`: Power applied to Riemannian geodesic distances before GW alignment — see note below.
@@ -122,6 +124,12 @@ where $C_M(i,i') \propto d_M(i,i')^p$ and $d_M$ is the Riemannian geodesic dista
 | `1` | $C \propto d$ | Linear in distance; de-emphasises very large pairs and is more robust to outlier spots or disconnected tissue regions. Can be preferable when the two datasets differ substantially in spatial scale or cell density. |
 
 We recommend starting with `cost_p=2` and trying `cost_p=1` if the alignment appears dominated by a small number of outlier long-range pairs.
+
+**Field training and seeds.** The alignment depends on the trained neural fields, which may vary with the random seed (`seed`), so different seeds can give different alignments. The neural fields and alignments from the paper are available at [10.5281/zenodo.25461907](https://doi.org/10.5281/zenodo.25461907), for replication. By default, the fields are now trained with a penalty on the norm of their Jacobian (`jac_reg=1e-4`), which we find gives more robust and consistent alignments across seeds; set `jac_reg=0` for the unregularized training used in the paper. Although MGW offers an improvement over feature or spatial GW by tackling either independent feature or spatial symmetries, we note that tissues with joint symmetries across _both_ the spatial and feature coordinates may still be aligned up to a reflection or rotation.
+
+<p align="center"><img src="assets/mouse_embryo_seeds.png" width="720"></p>
+
+*Mouse embryo (Chen '22), consecutive timepoints: alignments from three seeds with `jac_reg=1e-4`, next to the alignment from the paper. Each spot of the earlier timepoint is coloured by its position and drawn at its mean location in the later timepoint.*
 
 ### **4. Transfer features across modalities**
 
